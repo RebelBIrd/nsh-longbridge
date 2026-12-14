@@ -162,6 +162,14 @@ Migration:
 
 ### Added
 
+- `DescriptionList`, `DescriptionItem`, `DescriptionTerm`, `DescriptionDetails` (new): a read-only list of term and
+  details pairs (HTML's `dl` / `dt` / `dd`): an order's details, a profile, a record's metadata. `orientation`
+  (`Axis`, `"horizontal"` by default: each term beside its details, every term as wide; `"vertical"`: above them),
+  `columns` (equal columns filled row by row, 1 by default), `size` (the text of the controls of that size); each
+  part's `class` / `style`. Screen readers hear a group named by its `accessibilityLabel`, each term read before its
+  details. Tokens `description-list-term-foreground`, `description-list-details-foreground`,
+  `description-list-term-width`, `description-list-horizontal-item-gap`, `description-list-vertical-item-gap`,
+  `description-list-row-gap`, `description-list-column-gap`.
 - `Accordion`, `AccordionItem`, `AccordionTrigger`, `AccordionPanel` (new): stacked sections that each expand and
   collapse under a title, on `nsh/base`'s `Accordion` (its part names). `value` (the open items' values, controlled
   only, as `nsh/base`'s) with `onChange({ value })`, `multiple`, `disabled`; `AccordionItem`'s `value` and `disabled`;

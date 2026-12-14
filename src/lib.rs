@@ -111,6 +111,13 @@ pub use crate::{
             DatePickerValue, DateRangePreset, DateTime, HourCycle, PickedDate, TimeOfDay,
             TimePrecision, date_picker,
         },
+        description_list::{
+            DescriptionDetails, DescriptionDetailsElement, DescriptionDetailsProps,
+            DescriptionItem, DescriptionItemElement, DescriptionItemProps, DescriptionList,
+            DescriptionListElement, DescriptionListProps, DescriptionTerm, DescriptionTermElement,
+            DescriptionTermProps, description_details, description_item, description_list,
+            description_term,
+        },
         dialog::{
             Dialog, DialogClose, DialogCloseElement, DialogCloseProps, DialogContent,
             DialogContentElement, DialogContentProps, DialogDescription, DialogDescriptionElement,
@@ -327,6 +334,10 @@ fn native(registry: &mut Registry) {
         .register::<Checkbox>()
         .register::<DataTable>()
         .register::<DatePicker>()
+        .register::<DescriptionDetails>()
+        .register::<DescriptionItem>()
+        .register::<DescriptionList>()
+        .register::<DescriptionTerm>()
         .register::<Combobox>()
         .register::<Command>()
         .register::<CommandDialog>()
