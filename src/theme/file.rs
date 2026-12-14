@@ -30,6 +30,7 @@ pub fn registry() -> Vec<TokenDecl> {
         crate::components::card::TOKENS,
         crate::components::alert::TOKENS,
         crate::components::empty::TOKENS,
+        crate::components::item::TOKENS,
         crate::components::kbd::TOKENS,
         crate::components::separator::TOKENS,
         crate::components::shimmer::TOKENS,

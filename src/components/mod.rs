@@ -23,6 +23,7 @@ pub mod field;
 pub mod hover_card;
 pub mod input;
 pub mod input_group;
+pub mod item;
 pub mod kbd;
 pub mod label;
 pub mod number_input;

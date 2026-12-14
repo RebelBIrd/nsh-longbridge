@@ -246,6 +246,15 @@ Migration:
   the menu rows' highlight. Tokens `tree-item-height-xs` … `-lg`, `tree-item-padding-x`, `tree-item-gap`,
   `tree-item-radius`, `tree-item-hover`, `tree-item-selected`, `tree-item-selected-foreground`,
   `tree-item-chevron-foreground`, `tree-item-ring`, `tree-guide`. Icons `folder` and `file`.
+- `Item`, `ItemGroup`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemHeader`,
+  `ItemFooter` (new): a row of a list or of a settings page, as shadcn/ui's `Item`: a media at its start, a title and
+  a description, actions at its end, a header and a footer on lines of their own. `Item`'s `variant` (`default`,
+  `outline`, `muted`; `ItemVariant`) and `size` (`xs` to `lg`: padding, gap, text and icons); `ItemMedia`'s `variant`
+  (`default`, `icon`, `image`; `ItemMediaVariant`); `ItemGroup` a column with the `list` role. Not interactive: the
+  controls inside work as usual. Tokens `item-outline-border`, `item-muted`, `item-description-foreground`,
+  `item-media`, `item-media-border`, `item-media-foreground`, `item-radius`, `item-padding-x-xs` … `-lg`,
+  `item-padding-y-xs` … `-lg`, `item-gap-xs` … `-lg`, `item-content-gap`, `item-title-gap`, `item-actions-gap`,
+  `item-header-gap`, `item-footer-gap`, `item-media-size`, `item-media-icon-size`, `item-media-image-size`.
 - `Dialog` and `AlertDialog`: `pressPosition` (`Point | null`, `null` by default), where in the window a pointer
   pressed what opens a dialog the app opens with `open` (a menu item, a button outside the trigger slot, a command
   palette's row): its press's `pagePosition`. A centered panel grows out of it and back into it, as one its trigger's
