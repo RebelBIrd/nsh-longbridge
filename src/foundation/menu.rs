@@ -7,7 +7,11 @@
 //! ([`list_look!`]). The popup
 //! around the rows is the popup surface (`popup`, the `popover-*`
 //! tokens). One set of tokens, so a theme that changes `menu-item-focus`
-//! changes them all. `DropdownMenu`'s spec owns them.
+//! changes them all. `DropdownMenu`'s spec owns them. Three of them are a
+//! host's conventions rather than values: whether rows draw leading icons
+//! (`menu-item-icon-visible`), whether groups are divided by a line
+//! (`menu-group-separator-visible`) and whether rows show shortcuts
+//! (`menu-shortcut-visible`).
 
 use std::rc::Rc;
 
@@ -23,6 +27,7 @@ use nsh_core::{
 
 use super::{
     class::Classes,
+    field::INPUT_BORDER_WIDTH,
     icon::{IconName, icon_size_token, icon_view},
     labels::{self, Label},
     size::Size,
@@ -30,6 +35,7 @@ use super::{
     typography::{font_weight, line_height},
 };
 use crate::{
+    components::input,
     foundation::popup::POPOVER_RADIUS,
     theme::{
         Theme, Token, kind,
@@ -121,6 +127,28 @@ tokens! {
     /// The weight of the part of a list row's title a query matches
     /// (`Combobox`'s): 400 draws no emphasis.
     MENU_ITEM_MATCH_FONT_WEIGHT: Number = "menu-item-match-font-weight" => |t| t.number(FONT_WEIGHT_SEMIBOLD),
+    /// Whether a row draws what leads its label (1): its `icon`, an element
+    /// before its label, an `inset` row's blank. 0 draws none of them, so
+    /// every label starts at the row's start, as menus on web pages do;
+    /// what sits at a row's end (a shortcut, a badge, a check, a chevron)
+    /// stays. A host's convention: desktop and phone apps draw icons in
+    /// menus, web pages do not.
+    MENU_ITEM_ICON_VISIBLE: Number = "menu-item-icon-visible" => |t| t.value(1.0),
+    /// Whether the line between groups of rows is drawn (1). 0 draws neither
+    /// the line nor the space around it, so the groups run on as one list,
+    /// as menus on web pages do; group headings stay. A host's convention:
+    /// desktop and phone apps divide a menu's groups, web pages do not.
+    MENU_GROUP_SEPARATOR_VISIBLE: Number = "menu-group-separator-visible" => |t| t.value(1.0),
+    /// Whether a row shows its keyboard shortcut (1): a
+    /// `DropdownMenuShortcut`, a command's shortcut. 0 lays none out, for a
+    /// host whose menus show no shortcuts (a phone app, with no keyboard).
+    MENU_SHORTCUT_VISIBLE: Number = "menu-shortcut-visible" => |t| t.value(1.0),
+}
+
+/// Whether rows draw what leads their labels here (`menu-item-icon-visible`); read
+/// it in a binding, so a theme change follows.
+pub fn leading_drawn(t: Theme) -> bool {
+    t.number(MENU_ITEM_ICON_VISIBLE) != 0.0
 }
 
 /// The group a menu row's parts (its icon, its chevron) take the row's
@@ -296,13 +324,18 @@ pub fn row_icon_color<E: Styled>(
 
 /// The line between groups of rows on `el`: `border-width` tall in
 /// `menu-separator`, across the surface's padding (`-mx` `menu-padding`),
-/// `menu-padding` above and below.
+/// `menu-padding` above and below; not laid out while
+/// `menu-group-separator-visible` is 0.
 pub fn separator<E: Styled>(el: E, t: Theme) -> E {
     el.h(move || t.length(BORDER_WIDTH))
         .flex_shrink_0()
         .mx(move || -t.length(MENU_PADDING))
         .my(move || t.length(MENU_PADDING))
         .bg(move || t.color(MENU_SEPARATOR))
+        .style_when(
+            move || t.number(MENU_GROUP_SEPARATOR_VISIBLE) == 0.0,
+            |s| s.hidden(),
+        )
 }
 
 /// What sits at a row's end (a shortcut, a submenu's chevron, a checkable
@@ -315,7 +348,8 @@ pub fn end_lane<E: Styled>(el: E, t: Theme) -> E {
 
 /// A shortcut's text on `el`: at the row's end (`margin-left: auto`),
 /// `menu-shortcut-font-size` with its line height, letters 0.1 em apart
-/// (`tracking-widest`), in `menu-shortcut-foreground`.
+/// (`tracking-widest`), in `menu-shortcut-foreground`; not laid out while
+/// `menu-shortcut-visible` is 0.
 pub fn shortcut<E: Styled>(el: E, t: Theme) -> E {
     let font_size = move || t.length(MENU_SHORTCUT_FONT_SIZE);
     el.ml(auto())
@@ -324,6 +358,10 @@ pub fn shortcut<E: Styled>(el: E, t: Theme) -> E {
         .line_height(move || line_height(font_size()))
         .letter_spacing(move || font_size() * 0.1)
         .text_color(move || t.color(MENU_SHORTCUT_FOREGROUND))
+        .style_when(
+            move || t.number(MENU_SHORTCUT_VISIBLE) == 0.0,
+            |s| s.hidden(),
+        )
 }
 
 /// What a list of values draws besides `nsh/base`'s behavior: the app's
@@ -366,7 +404,7 @@ pub(crate) struct ListLook {
 /// Draws a list of values on the `nsh/base` list component `$root` builds
 /// (a `Select`'s or a `Combobox`'s: the same parts): the popup surface
 /// (the menu's sheet on touch screens), its zoom, the overlay behind a
-/// sheet, `menu-padding` around the rows, the rows' look and highlight,
+/// sheet, the list's padding, the rows' look and highlight,
 /// each row's content with the check while it is chosen, and the group
 /// headings, with the app's classes and styles over them. A fourth
 /// argument draws the rows' content in place of [`list_row`] (one made
@@ -397,8 +435,8 @@ macro_rules! list_look {
             menu::list_surface(t, content_style.get(), fit())
         });
         let parts = $root.__element().__props_mut();
-        parts.list_style = menu::list_style(t, look.max_height);
-        parts.item_style = menu::list_item_style(t, look.size, look.item_style);
+        parts.list_style = menu::list_style(t, look.size, look.max_height);
+        parts.item_style = menu::list_item_style(t, look.size, true, look.item_style);
         parts.group_style = menu::list_heading_style(t, look.size, look.label_style);
     }};
 }
@@ -421,8 +459,8 @@ pub(crate) fn list_surface(t: Theme, app: Style, fit: Points) -> Style {
 }
 
 /// How wide a list's surface must be for its widest title and group
-/// heading to show whole (read in a binding): the edges, `menu-padding`
-/// and `menu-item-padding-x` on both sides, and beside a title the check's
+/// heading to show whole (read in a binding): the popup border and
+/// [`field_list_inset`] on both sides, and beside a title the check's
 /// room (`menu-item-end-gap` and the icon) where its row makes it
 /// ([`ListLook::keep_check_room`]: the chosen row only, unless every row
 /// keeps it). The titles are measured by the
@@ -470,8 +508,7 @@ pub(crate) fn fit_width(t: Theme, look: ListLook) -> impl Fn() -> Points + 'stat
                 .fold(Points::ZERO, Points::max);
             (title, heading)
         });
-        let sides =
-            (t.length(BORDER_WIDTH) + t.length(MENU_PADDING) + t.length(MENU_ITEM_PADDING_X)) * 2.0;
+        let sides = (t.length(BORDER_WIDTH) + field_list_inset(t, size)) * 2.0;
         px(title.max(heading).0.ceil()) + sides
     }
 }
@@ -482,18 +519,11 @@ pub(crate) fn fit_width(t: Theme, look: ListLook) -> impl Fn() -> Points + 'stat
 /// (12) from what is above them (the surface's edge, a search field's
 /// line) and from the surface's bottom edge: the empty list above them
 /// keeps its padding (twice `menu-padding`, `menu-sheet-padding` in a
-/// sheet), which the space above counts. The rows' padding at the sides.
+/// sheet), which the space above counts. `menu-item-padding-x` at the sides.
 pub(crate) fn empty_state(t: Theme, color: Token<kind::Color>, empty: Prop<Option<Slot>>) -> View {
     let space = move || t.length(SPACING) * 3.0;
     view()
-        .pt(move || {
-            let list = if list_as_sheet() {
-                t.length(MENU_SHEET_PADDING)
-            } else {
-                t.length(MENU_PADDING)
-            };
-            (space() - list * 2.0).max(px(0.0))
-        })
+        .pt(move || (space() - list_padding(t) * 2.0).max(px(0.0)))
         .pb(space)
         .px(move || t.length(MENU_ITEM_PADDING_X))
         .items_center()
@@ -506,16 +536,43 @@ pub(crate) fn empty_state(t: Theme, color: Token<kind::Color>, empty: Prop<Optio
         })
 }
 
-/// The scroll view of a list's rows: `menu-padding` around them
-/// (`menu-sheet-padding` in a sheet), at most `max_height` tall.
-pub(crate) fn list_style(t: Theme, max_height: Option<Token<kind::Length>>) -> Prop<Style> {
+fn list_padding(t: Theme) -> Points {
+    t.length(if list_as_sheet() {
+        MENU_SHEET_PADDING
+    } else {
+        MENU_PADDING
+    })
+}
+
+/// The search text and the row titles share this distance from the
+/// inside of the popup border. A theme can change the field's border
+/// independently. A sheet has no field beside it to align with.
+pub(crate) fn field_list_inset(t: Theme, size: Size) -> Points {
+    if list_as_sheet() {
+        list_padding(t) + t.length(MENU_ITEM_PADDING_X)
+    } else {
+        let field = t.length(INPUT_BORDER_WIDTH) + t.length(input::padding_token(size));
+        (field - t.length(BORDER_WIDTH)).max(Points::ZERO)
+    }
+}
+
+/// The list takes as much of the inset as fits, the row the rest.
+/// This keeps titles aligned even when the usual gutter is too wide.
+fn field_list_padding_x(t: Theme, size: Size) -> Points {
+    (field_list_inset(t, size) - list_padding(t)).max(Points::ZERO)
+}
+
+/// The scroll view keeps the full vertical padding at every size.
+pub(crate) fn list_style(
+    t: Theme,
+    size: Prop<Size>,
+    max_height: Option<Token<kind::Length>>,
+) -> Prop<Style> {
     Prop::from(IntoReactive::<Style>::into_reactive(move || {
-        let padding = if list_as_sheet() {
-            t.length(MENU_SHEET_PADDING)
-        } else {
-            t.length(MENU_PADDING)
-        };
-        let look = StyleRefinement::default().p(padding);
+        let padding = list_padding(t);
+        let look = StyleRefinement::default()
+            .py(padding)
+            .px(padding.min(field_list_inset(t, size.get())));
         let look = match max_height {
             Some(token) if !list_as_sheet() => look.max_h(t.length(token)),
             _ => look,
@@ -526,28 +583,38 @@ pub(crate) fn list_style(t: Theme, max_height: Option<Token<kind::Length>>) -> P
 
 /// A list row's look: the menu row of `size`, growing with content taller
 /// than its line as a menu's rows do ([`item_grows`]), its one child (the
-/// row's content) stretched across it; the app's `style` last.
+/// row's content) stretched across it; the app's `style` last. A field's
+/// list (`field`) puts [`field_list_padding_x`] at the sides.
 pub(crate) fn list_item_style(
     t: Theme,
     size: Prop<Size>,
+    field: bool,
     app: Prop<TextPartStyle>,
 ) -> Prop<TextPartStyle> {
     Prop::from(IntoReactive::<TextPartStyle>::into_reactive(move || {
         let size = size.get();
         let look = item_row(StyleRefinement::default(), t, move || size);
-        let look = item_grows(look, t, move || size)
-            .flex_col()
-            .items_stretch()
-            .justify_center();
+        let look = item_grows(look, t, move || size);
+        // After the row's own padding, which `item_row` sets as it is drawn.
+        let look = if field {
+            look.style_with(move |s| s.px(field_list_padding_x(t, size)))
+        } else {
+            look
+        };
+        let look = look.flex_col().items_stretch().justify_center();
         TextPartStyle::from(Style::from(look).then(&Style::from(app.get())))
     }))
 }
 
-/// A list's group heading: a row's height and padding, `menu-label-*`
-/// text; the app's `style` last.
+/// A field's list's group heading (a `Select`'s, a `Combobox`'s, through
+/// [`list_look!`]): a row's height, the field's text inset
+/// ([`field_list_inset`]), `menu-label-*` text; the app's `style` last. Only
+/// a field's list calls it: a menu's rows keep `menu-item-padding-x`.
 pub(crate) fn list_heading_style(t: Theme, size: Prop<Size>, app: Prop<Style>) -> Prop<Style> {
     Prop::from(IntoReactive::<Style>::into_reactive(move || {
-        heading_look(t, size.get()).then(&app.get())
+        let size = size.get();
+        let padding = Style::from(StyleRefinement::default().px(field_list_padding_x(t, size)));
+        heading_look(t, size).then(&padding).then(&app.get())
     }))
 }
 

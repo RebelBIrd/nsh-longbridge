@@ -1,7 +1,7 @@
 # Tabs
 
 Status: implemented (P2). A set of views of one page, one shown at a time, switched by a row of tabs:
-a segmented tab list, an underlined `line` variant, and `enclosed` folder tabs joined to their panel. A tab with a
+a segmented list, underlined tabs, folder tabs or a row of metrics. A tab with a
 `TabsClose` is closable.
 
 ## Usage
@@ -88,8 +88,8 @@ Event: `onChange({ value })` (`TabsEvent::Change(SharedString)`, `#[args(value)]
 
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
-| `variant` | `variant` | `"default"` \| `"line"` \| `"enclosed"` (`TabsVariant`) | `"default"` | `default`: a segmented list; `line`: underlined tabs on no fill; `enclosed`: folder tabs on a line along the panels, the selected one joined to its panel (see Variants) |
-| `size` | `size` | `Size` | `"md"` | The list's height and the triggers' type, icon and padding |
+| `variant` | `variant` | `"default"` \| `"line"` \| `"enclosed"` \| `"metric"` (`TabsVariant`) | `"default"` | `default`: a segmented list; `line`: underlined tabs on no fill; `enclosed`: folder tabs on a line along the panels, the selected one joined to its panel; `metric`: figures to compare, each a label over its `count`, in equal framed columns (see Variants) |
+| `size` | `size` | `Size` | `"md"` | The list's height and the triggers' type, icon and padding. In `metric`, only the label and icon scale |
 | `accessibilityLabel` | `accessibility_label` | `string` | — | What screen readers call the list ("Sections") |
 | `role` | `role` | `AccessibilityRole \| null` | `null` (a tab list) | The list's role. `"radiogroup"`: a radio group and its triggers radios, for a list that filters or sets what the page shows rather than switching between panels; see Accessibility. Other roles are not taken (a debug build warns). Read when made |
 | `children` | `.child(..)` | `TabsTrigger`s, elements | — | The triggers, or views around them (a badge beside one) |
@@ -102,12 +102,14 @@ Event: `onChange({ value })` (`TabsEvent::Change(SharedString)`, `#[args(value)]
 | `value` | `value` | `string` | — | Its value, unique in its `Tabs` |
 | `children` | `.child(..)` | text, elements | — | Its label, in a `label` part; an element (an icon) as it is, beside it |
 | `icon` | `icon` | `IconName` | — | An icon before the label |
+| `count` | `count` | `string \| null` | — | A count or figure for the tab ("12", "1.2k", "$3,400"): muted after the label, or in a `metric` list large under it. Tabular digits |
 | `disabled` | `disabled` | `boolean` | `false` | No presses, passed over by the keys, dimmed |
 | `accessibilityLabel` | `accessibility_label` | `string` | — | Its name, when its children have no text (an icon-only tab) |
 | `accessibilityDescription` | `accessibility_description` | `string` | — | Read after the name |
 | `hitSlop` | `hit_slop` | `number` \| `Partial<Edges>` (`EdgeInsets`) | 0 | How far outside its bounds presses still count (`nsh/base`'s): for triggers that stand apart; in a list they touch. No `null`, unlike `Button`'s (see Decisions) |
 | `class` / `style` | `class` / `style` | | | The tab |
 | `labelClass` / `labelStyle`, `iconClass` / `iconStyle` | `label_class` …, `icon_class` … | | | The `label` and `icon` parts |
+| `countClass` / `countStyle` | `count_class` / `count_style` | | | The `count` part |
 
 Selecting is the root's `onChange`. A trigger's own events (`TabsTriggerEvent`) are for what a press does besides
 selecting (pressing the selected tab again scrolls its view to the top) and for the focus:
@@ -166,6 +168,7 @@ it in its own signals, or shows and hides its own views with the value.
 | trigger | `nsh/base`'s tab | `TabsTrigger`'s `class` / `style` |
 | `label` | The text wrapping each string child of a trigger | `labelClass` / `labelStyle` |
 | `icon` | A trigger's icon | `iconClass` / `iconStyle` |
+| `count` | A trigger's `count` | `countClass` / `countStyle` |
 | close | A trigger's `TabsClose` | `TabsClose`'s `class` / `style`, its "×" `iconClass` / `iconStyle` |
 | content | A panel | `TabsContent`'s `class` / `style` |
 
@@ -189,7 +192,7 @@ In classes (the list's `h-9` is `lg`):
 
 | | `default` (segmented) | `line` |
 |---|---|---|
-| List | Fill `tabs-list`, corners `tabs-list-radius` (10), padding `tabs-list-padding` (2) | No fill, square, the same padding, triggers `spacing` (4) apart |
+| List | Fill `tabs-list`, corners `tabs-list-radius` (10), padding `tabs-list-padding` (2); an edge `border-width` × `tabs-list-border` (transparent) inside its bounds, over the fill and under the triggers, taking no room (an inset ring) | No fill, square, the same padding, triggers `tabs-line-gap` (4) apart; a `border-width` line in `tabs-line-border` (transparent) along its panel side (under a row, at the end of a column), the whole list long, under the underline |
 | Trigger at rest | No fill, a 1 pt edge in transparent, text `tabs-trigger-foreground` | Same |
 | Trigger hovered | Text `tabs-trigger-hover-foreground` | Same |
 | Trigger selected | Text `tabs-trigger-selected-foreground`, on the indicator: fill `tabs-trigger-selected`, edge `tabs-trigger-selected-border`, shadow tier `tabs-trigger-selected-shadow` (2, `sm`), the trigger's corners | Text `tabs-trigger-selected-foreground`; the indicator an underline `tabs-line-indicator-width` (2) thick in `tabs-line-indicator`, as long as the trigger, its bottom edge on the list's; a column: the indicator a fill `tabs-line-selected` with the trigger's corners, text `tabs-line-selected-foreground` |
@@ -209,11 +212,35 @@ In classes (the list's `h-9` is `lg`):
   `tabs-enclosed-selected` to it.
 - Text and states as in the other variants.
 
+`metric` (figures to compare: "Pending 128", "Resolved today 56"):
+
+- List: as wide as its parent (`w-full`; a class goes over it), a `border-width` frame in `tabs-metric-border`,
+  corners `tabs-metric-radius` (`radius-xl`), no fill, no padding; its contents clipped to its corners.
+- Triggers: equal columns (`flex: 1 1 0`), as tall as their content; padding `tabs-metric-padding-x` (16) and
+  `tabs-metric-padding-y` (12); the label (`tabs-metric-foreground`, `muted-foreground`) over the `count`
+  (`tabs-metric-count-font-size`, `text-xl`, semibold, `tabs-metric-count-foreground`), `tabs-metric-gap` (4) apart,
+  both measured from the column edge, including the transparent focus border in the padding. Long labels and
+  counts truncate within their column. Each tab except the last draws a `border-width` divider in
+  `tabs-metric-border` on its end edge. In a vertical list the divider runs along the bottom instead.
+  Unselected tabs take `tabs-metric-hover` (`muted` at 50 %) on hover and while held. The focus ring sits
+  inside the trigger so the frame cannot clip it.
+- Selected: the label and the count in `tabs-metric-selected-foreground` (`primary`), the one variant whose text
+  takes the primary color, and a `tabs-metric-indicator-width` (2) bar in `tabs-metric-indicator` along the list's
+  bottom, the tab's whole width, travelling as the other variants' indicators do. In a column the bar stands at the
+  tab's start edge.
+- A row of figures that cannot be selected is not a tab list: it is a row of `Card`s.
+
+A `count` in the other variants follows the label, `tabs-count-foreground` (`muted-foreground`), in the label's size
+and weight: "All 128" on a segmented list.
+
 `TabsClose`: a square as large as the trigger's icon (16 at `md`), its "×" a size smaller (12 at `xs` / `sm` / `md`,
 14 at `lg`) in the tab's text color, corners `tabs-close-radius`, `tabs-close-hover` under the pointer and while held,
 when it also sinks to `scale-active-sm` (0.9, a small control's press, conventions; none with reduced motion).
 
 ### Sizes
+
+The fixed heights, padding and content-based widths below apply to the single-line variants. A `metric`
+list uses the label and icon sizes below and grows to fit its content.
 
 | `size` | List height (pointer / touch) | Trigger height | Text | Icon |
 |---|---|---|---|---|
@@ -238,6 +265,8 @@ when it also sinks to `scale-active-sm` (0.9, a small control's press, conventio
 - Root: the list and the panels `tabs-gap` (8) apart, in a column (horizontal) or a row (vertical).
 
 ## States
+
+For `metric`, see the fill and focus ring exceptions above.
 
 | State | Look |
 |---|---|
@@ -309,6 +338,7 @@ Values are those of `nsh/base`'s default theme.
 |---|---|---|---|
 | `tabs-gap` | length | `spacing × 2` | 8 |
 | `tabs-list` | color | `muted` |  |
+| `tabs-list-border` | color | `transparent` |  |
 | `tabs-list-radius` | length | `radius-lg` | 10 |
 | `tabs-list-padding` | length | `spacing × 0.5` | 2 |
 | `tabs-list-height-xs` | length | `pointer_touch(control-height-xs, control-height-touch-xs)` | 24 (touch 32) |
@@ -325,12 +355,27 @@ Values are those of `nsh/base`'s default theme.
 | `tabs-trigger-selected-shadow` | number | `2` | 2 |
 | `tabs-trigger-border-focus` | color | `ring` |  |
 | `tabs-trigger-ring` | color | `ring × ring-opacity` |  |
+| `tabs-line-gap` | length | `spacing` | 4 |
+| `tabs-line-border` | color | `transparent` |  |
 | `tabs-line-indicator` | color | `foreground` |  |
 | `tabs-line-indicator-width` | length | `2` | 2 |
 | `tabs-line-selected` | color | `accent` |  |
 | `tabs-line-selected-foreground` | color | `tabs-trigger-selected-foreground` |  |
 | `tabs-enclosed-selected` | color | `background` |  |
 | `tabs-enclosed-border` | color | `border` |  |
+| `tabs-count-foreground` | color | `muted-foreground` |  |
+| `tabs-metric-border` | color | `border` |  |
+| `tabs-metric-radius` | length | `radius-xl` | 14 |
+| `tabs-metric-padding-x` | length | `spacing × 4` | 16 |
+| `tabs-metric-padding-y` | length | `spacing × 3` | 12 |
+| `tabs-metric-gap` | length | `spacing` | 4 |
+| `tabs-metric-foreground` | color | `muted-foreground` |  |
+| `tabs-metric-count-foreground` | color | `foreground` |  |
+| `tabs-metric-count-font-size` | length | `text-xl` | 20 |
+| `tabs-metric-hover` | color | `muted × 50%` |  |
+| `tabs-metric-selected-foreground` | color | `primary` |  |
+| `tabs-metric-indicator` | color | `primary` |  |
+| `tabs-metric-indicator-width` | length | `2` | 2 |
 | `tabs-close-radius` | length | `radius-sm` | 6 |
 | `tabs-close-hover` | color | `button-ghost-hover` |  |
 <!-- /tokens -->
@@ -344,7 +389,7 @@ Values are those of `nsh/base`'s default theme.
   shares `tabs-enclosed-border` with the list's line, so the two meet as one line.
 - `tabs-close-hover` follows `button-ghost-hover`: the "×" lights as a ghost icon button does.
 
-Other tokens it reads: `spacing`, `font-size-*`, `icon-size-*`, `font-weight-medium`, `border-width`, `ring-width`,
+Other tokens it reads: `spacing`, `text-control-*`, `font-weight-semibold`, `icon-size-*`, `font-weight-medium`, `border-width`, `ring-width`,
 `opacity-disabled`, `touch-target`, `shadow`, `duration`.
 
 ## Examples
@@ -403,8 +448,19 @@ const tab = signal("account");
 </Tabs>
 ```
 
-With NSH 0.7.0, write a string child inside `<Text>` for now (Button's G0). The icons named here are lucide names the
-library adds to `IconName` as needed.
+```tsx
+// Each tab shows a label above its count.
+const queue = signal("pending");
+<Tabs value={queue()} onChange={(e) => queue.set(e.value)}>
+  <TabsList variant="metric" accessibilityLabel="Queues">
+    <TabsTrigger value="pending" count="128"><Text>Pending</Text></TabsTrigger>
+    <TabsTrigger value="today" count="56"><Text>Resolved today</Text></TabsTrigger>
+    <TabsTrigger value="overdue" count="3"><Text>Overdue</Text></TabsTrigger>
+  </TabsList>
+</Tabs>
+```
+
+The icons named here are lucide names the library adds to `IconName` as needed.
 
 ```rust
 use nsh_core::prelude::*;
@@ -435,7 +491,7 @@ tabs()
    spring `nsh/base`'s uses (Decisions 2).
 2. **No link between a tab and its panel** (the web's `aria-controls` / `aria-labelledby`): NSH has no labelledby
    between elements (Input's G1). Workaround: the panel's own `accessibilityLabel` when needed.
-3. **String children** (Button's G0): the gallery wraps them in `<Text>` until NSH's fix is released.
+3. **String children** (Button's G0, fixed in NSH 0.7.2).
 4. **No hit slop on a tab.** `nsh/base`'s `Tab` takes no `hitSlop`, and a component's element takes none from its
    parent, so a trigger on a touch screen is hit within its own bounds (33 tall in a 40 list at `md`), not the
    vertical (44 − list height) / 2 Input has. A `hitSlop` prop on `Tab` would add it.
@@ -524,3 +580,9 @@ tabs()
     indicator behind the tab, which would not sink with it.
 14. **The middle button closes a closable tab** (desktops), as browsers' and editors' tab strips do. It is the same
     `onClose` (E5: one act, one event), heard on release over the tab; a tab with no `TabsClose` ignores it.
+15. **`metric` is a variant, and its figure the trigger's `count`.** A tab list of figures to compare (a support
+    queue's "Pending", "Resolved today", "Overdue", each with its number) selects one view as any tab list does, so
+    it is a `TabsVariant` value, as `enclosed` is, not a component of its own: it keeps the keyboard, the panels and
+    the indicator's travel. The figure is a prop rather than a child, so that the trigger can place it (under the label
+    in `metric`, after it elsewhere) and color it with the selection; it is a string, the app's own formatting
+    ("1.2k", "$3,400"). `count` serves the other variants too ("Open 12" on a segmented list).

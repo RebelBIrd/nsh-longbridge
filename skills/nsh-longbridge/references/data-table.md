@@ -77,7 +77,7 @@ The parts are `nsh/base`'s (`DataTablePart`), styled through `classes` / `styles
 | Part | The library's look | In classes |
 |---|---|---|
 | `root` | Edge `border-width` × `data-table-border`, corners `data-table-radius`, clipped; no fill; tabular figures (`tabular-nums`); the keyboard's focus (States) | The guide's `overflow-hidden rounded-md border` |
-| `header` | Bottom edge `border-width` × `table-border` | `[&_tr]:border-b` |
+| `header` | Bottom edge `border-width` × `table-head-border` | `[&_tr]:border-b` |
 | `headerCell` | Padding `table-cell-padding-x` at the start; text `table-head-foreground`, `font-weight-medium` | `TableHead`: `px-2 font-medium text-foreground` |
 | `headerContent` | Gap `spacing` between the title and the sort button | The guide's `ArrowUpDown` button after the title |
 | `headerCellSorted` | As `headerCell` | — |
@@ -156,8 +156,7 @@ const picked = signal(new Set<string>());
 ```
 
 With `renderCell` every cell is the app's (`nsh/base`'s rule), so it returns the text of the columns it does not draw
-itself. With NSH 0.7.0, write a string child inside
-`<Text>` for now (see [button.md, NSH gaps](https://github.com/longbridge/nsh-longbridge/blob/main/docs/components/button.md#nsh-gaps), G0).
+itself.
 
 A million rows served page by page, as `nsh/base`'s: `rowCount={1_000_000}`, `dataStart={start()}`, `data={page()}`,
 and `onVisibleRowsChange={({ range }) => fetchAround(range)}`; `checkedRows` then covers the rows of `data`.
