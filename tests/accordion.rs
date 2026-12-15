@@ -563,3 +563,72 @@ fn the_titles_hover_underline_follows_its_token() {
         assert_eq!(underlined(&app, "Shipping"), expected);
     }
 }
+
+/// Two accordions, the second under `accordion-trigger-icon-side` 1.
+#[component]
+fn IconSides() -> impl IntoElement {
+    let one = |id: &'static str| {
+        accordion().child(
+            accordion_item()
+                .value(id)
+                .child(accordion_trigger().test_id(id).child("Shipping"))
+                .child(accordion_panel().child("Two days")),
+        )
+    };
+    view().w(px(320.0)).child(one("end")).child(
+        theme_scope()
+            .tokens(ScopeTokens::new().set("accordion-trigger-icon-side", "1"))
+            .child(one("start"))
+            .child(
+                accordion().child(
+                    accordion_item()
+                        .value("gapped")
+                        .child(
+                            accordion_trigger()
+                                .test_id("gapped")
+                                .class("gap-6")
+                                .icon_class("flex")
+                                .child("Shipping"),
+                        )
+                        .child(accordion_panel().child("Two days")),
+                ),
+            ),
+    )
+}
+
+/// The laid-out views directly in the trigger `id`, left to right: their x
+/// and width.
+fn trigger_parts(app: &Headless, id: &str) -> Vec<(f32, f32)> {
+    let screen = app.screen();
+    let trigger = screen.id(&format!("id:{id}")).unwrap();
+    let mut row: Vec<_> = screen
+        .layout_nodes()
+        .iter()
+        .filter(|n| n.parent == trigger && n.bounds.size.width.0 > 0.0)
+        .map(|n| (n.bounds.origin.x.0, n.bounds.size.width.0))
+        .collect();
+    row.sort_by(|a, b| a.0.total_cmp(&b.0));
+    row
+}
+
+#[test]
+fn the_chevron_takes_the_side_accordion_trigger_icon_side_says() {
+    let app = common::start::<IconSides>(true);
+    let end = trigger_parts(&app, "end");
+    let start = trigger_parts(&app, "start");
+    assert_eq!((end.len(), start.len()), (2, 2));
+    // The chevron, 16 wide, after the title by default; before it with 1,
+    // 8 from it.
+    assert_eq!(end[1].1, 16.0);
+    assert_eq!(start[0].1, 16.0);
+    assert_eq!(start[1].0 - (start[0].0 + start[0].1), 8.0);
+    // The app's gap is the space between them, as at the end.
+    let gapped = trigger_parts(&app, "gapped");
+    // The app's `iconClass` (`flex` here) does not show the other side's.
+    assert_eq!(gapped.len(), 2, "{gapped:?}");
+    assert_eq!(
+        gapped[1].0 - (gapped[0].0 + gapped[0].1),
+        24.0,
+        "{gapped:?}"
+    );
+}

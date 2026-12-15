@@ -1421,3 +1421,188 @@ fn in_a_dialog_the_list_is_on_top_and_escape_closes_it_first() {
     );
     assert!(app.shows("log:change:banana,dialog-cancel"));
 }
+
+/// Every drawing's ops, by node, as text.
+fn watch_drawings(app: &mut Headless) -> Arc<Mutex<HashMap<NodeId, String>>> {
+    let drawings = Arc::new(Mutex::new(HashMap::new()));
+    let seen = drawings.clone();
+    app.observe(move |_, batch| {
+        for item in &batch.items {
+            if let MountItem::Canvas { id, drawing } = item {
+                seen.lock()
+                    .unwrap()
+                    .insert(*id, format!("{:?}", drawing.ops));
+            }
+        }
+    });
+    drawings
+}
+
+/// A closed select in a scope with the host's select tokens.
+#[component]
+fn HostSelect() -> impl IntoElement {
+    view().pt(px(40.0)).pl(px(40.0)).child(
+        theme_scope()
+            .tokens(
+                ScopeTokens::new()
+                    .set("select-trigger-icon", 1)
+                    .set("select-cover", 2),
+            )
+            .child(
+                select()
+                    .items(fruits())
+                    .default_value(Some(SharedString::from("carrot")))
+                    .accessibility_label("Chosen"),
+            ),
+    )
+}
+
+/// `select-trigger-icon` 1 draws the trigger's chevrons up and down
+/// (lucide's `chevrons-up-down`, from 7,15 and 7,9); `select-cover` 2 opens
+/// a macOS list below the trigger rather than over it.
+#[test]
+fn a_selects_trigger_icon_and_list_follow_the_hosts_tokens() {
+    let mut config = nsh_engine::EngineConfig {
+        viewport: nsh_core::Size::new(px(800.0), px(600.0)),
+        clock: nsh_engine::Clock::manual(std::time::SystemTime::now()),
+        ..nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<HostSelect>())
+    };
+    config.environment.os = Os::MacOs;
+    let mut app = Headless::start(config).unwrap();
+    let drawings = watch_drawings(&mut app);
+    app.first_render().unwrap();
+    let drawn = drawings
+        .lock()
+        .unwrap()
+        .values()
+        .cloned()
+        .collect::<Vec<_>>();
+    assert!(
+        drawn
+            .iter()
+            .any(|ops| ops.contains("MoveTo(Const(7.0), Const(15.0))")
+                && ops.contains("MoveTo(Const(7.0), Const(9.0))"))
+    );
+    assert!(
+        !drawn
+            .iter()
+            .any(|ops| ops.contains("MoveTo(Const(6.0), Const(9.0))"))
+    );
+    open(&mut app, "Chosen");
+    let trigger = bounds(&app, "role:combobox[Chosen]");
+    let row = bounds(&app, "role:option[Apple]");
+    assert!(
+        row.origin.y >= trigger.origin.y + trigger.size.height,
+        "below"
+    );
+}
+
+/// A select whose value is chosen, in a scope putting checks at the start.
+#[component]
+fn CheckFirst() -> impl IntoElement {
+    view().pt(px(300.0)).pl(px(40.0)).child(
+        theme_scope()
+            .tokens(ScopeTokens::new().set("menu-item-check-side", 1))
+            .child(
+                select()
+                    .items(fruits())
+                    .default_value(Some(SharedString::from("carrot")))
+                    .accessibility_label("Chosen"),
+            ),
+    )
+}
+
+/// `menu-item-check-side` 1: the chosen row's check before its title.
+#[test]
+fn check_side_1_puts_a_rows_check_before_its_title() {
+    let mut app = start::<CheckFirst>(true);
+    open(&mut app, "Chosen");
+    let row = bounds(&app, "role:option[Carrot]");
+    let title = bounds(&app, "role:option[Carrot] >> text:Carrot");
+    // The check (16) and the gap (8) before the title.
+    assert_eq!(
+        title.origin.x.0 - row.origin.x.0,
+        8.0 + 16.0 + 8.0,
+        "{row:?} {title:?}"
+    );
+}
+
+/// `menu-item-check-side` 1: every row keeps the check's room before its
+/// title, so the titles of chosen and other rows line up.
+#[test]
+fn check_side_1_lines_up_the_titles_of_chosen_and_other_rows() {
+    let mut app = start::<CheckFirst>(true);
+    open(&mut app, "Chosen");
+    let chosen = bounds(&app, "role:option[Carrot] >> text:Carrot");
+    let other = bounds(&app, "role:option[Apple] >> text:Apple");
+    assert_eq!(chosen.origin.x, other.origin.x, "{chosen:?} {other:?}");
+}
+
+/// Selects in scopes setting `select-cover`, each with Carrot chosen: 1
+/// (over the trigger) left to the token, 2 (on a side) with `cover`
+/// true, and 1 with `searchable`.
+#[component]
+fn CoverChoices() -> impl IntoElement {
+    let one = |cover: u8, label: &'static str| {
+        theme_scope()
+            .tokens(ScopeTokens::new().set("select-cover", cover))
+            .child(
+                select()
+                    .items(fruits())
+                    .default_value(Some(SharedString::from("carrot")))
+                    .accessibility_label(label),
+            )
+    };
+    view()
+        .pt(px(200.0))
+        .pl(px(40.0))
+        .gap(px(40.0))
+        .items_start()
+        .child(one(1, "Token"))
+        .child(
+            theme_scope()
+                .tokens(ScopeTokens::new().set("select-cover", 2))
+                .child(
+                    select()
+                        .items(fruits())
+                        .default_value(Some(SharedString::from("carrot")))
+                        .cover(Some(true))
+                        .accessibility_label("Prop"),
+                ),
+        )
+        .child(
+            theme_scope()
+                .tokens(ScopeTokens::new().set("select-cover", 1))
+                .child(
+                    select()
+                        .items(fruits())
+                        .default_value(Some(SharedString::from("carrot")))
+                        .searchable(true)
+                        .accessibility_label("Search"),
+                ),
+        )
+}
+
+/// Whether the open list's chosen row (Carrot) lies over the trigger
+/// `name`.
+fn covers(app: &Headless, name: &str) -> bool {
+    let trigger = bounds(app, &format!("role:combobox[{name}]"));
+    let row = bounds(app, "role:option[Carrot]");
+    row.origin.y < trigger.origin.y + trigger.size.height
+        && row.origin.y + row.size.height > trigger.origin.y
+}
+
+/// On Windows, whose lists open on a side of their trigger:
+/// `select-cover` 1 puts the chosen row over the trigger; `cover` given
+/// wins over the token; a searchable list opens on a side whatever the
+/// token, its field first.
+#[test]
+fn select_cover_the_cover_prop_and_searchable_choose_where_the_list_opens() {
+    let mut app = start_on::<CoverChoices>(Os::Windows);
+    for (name, over) in [("Token", true), ("Prop", true), ("Search", false)] {
+        open(&mut app, name);
+        assert_eq!(covers(&app, name), over, "{name}");
+        app.press_key("Escape").unwrap();
+        app.run_for(Duration::from_millis(300)).unwrap();
+    }
+}

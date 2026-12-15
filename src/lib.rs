@@ -29,8 +29,8 @@ pub use crate::{
         accordion::{
             Accordion, AccordionElement, AccordionEvent, AccordionItem, AccordionItemElement,
             AccordionItemProps, AccordionPanel, AccordionPanelElement, AccordionPanelProps,
-            AccordionProps, AccordionTrigger, AccordionTriggerElement, AccordionTriggerProps,
-            accordion, accordion_item, accordion_panel, accordion_trigger,
+            AccordionProps, AccordionTrigger, AccordionTriggerElement, AccordionTriggerIconSide,
+            AccordionTriggerProps, accordion, accordion_item, accordion_panel, accordion_trigger,
         },
         alert::{
             Alert, AlertAction, AlertActionElement, AlertActionProps, AlertDescription,
@@ -107,18 +107,25 @@ pub use crate::{
             DataTableSortDirection, DataTableStyles, DataTableTarget, data_table,
         },
         date_picker::{
-            DatePicker, DatePickerApi, DatePickerElement, DatePickerEvent, DatePickerProps,
-            DatePickerValue, DateRangePreset, DateTime, HourCycle, PickedDate, TimeOfDay,
-            TimePrecision, date_picker,
+            DatePicker, DatePickerApi, DatePickerElement, DatePickerEvent, DatePickerIconSide,
+            DatePickerProps, DatePickerValue, DateRangePreset, DateTime, HourCycle, PickedDate,
+            TimeOfDay, TimePrecision, date_picker,
+        },
+        description_list::{
+            DescriptionDetails, DescriptionDetailsElement, DescriptionDetailsProps,
+            DescriptionItem, DescriptionItemElement, DescriptionItemProps, DescriptionList,
+            DescriptionListElement, DescriptionListProps, DescriptionTerm, DescriptionTermElement,
+            DescriptionTermProps, description_details, description_item, description_list,
+            description_term,
         },
         dialog::{
             Dialog, DialogClose, DialogCloseElement, DialogCloseProps, DialogContent,
             DialogContentElement, DialogContentProps, DialogDescription, DialogDescriptionElement,
             DialogDescriptionProps, DialogElement, DialogEvent, DialogFooter, DialogFooterElement,
-            DialogFooterProps, DialogHeader, DialogHeaderElement, DialogHeaderProps,
-            DialogPlacement, DialogProps, DialogTitle, DialogTitleElement, DialogTitleProps,
-            dialog, dialog_close, dialog_content, dialog_description, dialog_footer, dialog_header,
-            dialog_title,
+            DialogFooterLayout, DialogFooterOrder, DialogFooterProps, DialogHeader,
+            DialogHeaderAlign, DialogHeaderElement, DialogHeaderProps, DialogPlacement,
+            DialogProps, DialogTitle, DialogTitleElement, DialogTitleProps, dialog, dialog_close,
+            dialog_content, dialog_description, dialog_footer, dialog_header, dialog_title,
         },
         dropdown_menu::{
             DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuCheckboxItemElement,
@@ -189,8 +196,8 @@ pub use crate::{
         },
         label::{Label, LabelElement, LabelProps, label},
         number_input::{
-            NumberInput, NumberInputApi, NumberInputElement, NumberInputEvent, NumberInputProps,
-            number_input,
+            NumberInput, NumberInputApi, NumberInputControls, NumberInputElement, NumberInputEvent,
+            NumberInputProps, number_input,
         },
         pagination::{
             Pagination, PaginationElement, PaginationEvent, PaginationItemKind,
@@ -217,8 +224,8 @@ pub use crate::{
             scroll_area,
         },
         select::{
-            Select, SelectApi, SelectElement, SelectEntry, SelectEvent, SelectItem, SelectProps,
-            SelectValue, select,
+            Select, SelectApi, SelectCover, SelectElement, SelectEntry, SelectEvent, SelectItem,
+            SelectProps, SelectTriggerIcon, SelectValue, select,
         },
         selection_bar::{
             SelectionBar, SelectionBarAction, SelectionBarActionElement, SelectionBarActionEvent,
@@ -258,9 +265,9 @@ pub use crate::{
         },
         tabs::{
             Tabs, TabsClose, TabsCloseElement, TabsCloseProps, TabsContent, TabsContentElement,
-            TabsContentProps, TabsElement, TabsEvent, TabsList, TabsListElement, TabsListProps,
-            TabsProps, TabsTrigger, TabsTriggerElement, TabsTriggerEvent, TabsTriggerProps,
-            TabsVariant, tabs, tabs_close, tabs_content, tabs_list, tabs_trigger,
+            TabsContentProps, TabsElement, TabsEvent, TabsList, TabsListElement, TabsListOverflow,
+            TabsListProps, TabsProps, TabsTrigger, TabsTriggerElement, TabsTriggerEvent,
+            TabsTriggerProps, TabsVariant, tabs, tabs_close, tabs_content, tabs_list, tabs_trigger,
         },
         textarea::{
             Textarea, TextareaApi, TextareaElement, TextareaEvent, TextareaProps, textarea,
@@ -268,8 +275,8 @@ pub use crate::{
         time_field::{TimeField, TimeFieldElement, TimeFieldEvent, TimeFieldProps, time_field},
         toast::{
             ToastAnswer, ToastAnswerFuture, ToastAutoClose, ToastBuilder, ToastButton,
-            ToastDismiss, ToastIcon, ToastKind, ToastOffset, ToastOptions, ToastPlacement,
-            ToastResult, Toaster, ToasterElement, ToasterEvent, ToasterOutlet,
+            ToastCloseButton, ToastDismiss, ToastIcon, ToastKind, ToastOffset, ToastOptions,
+            ToastPlacement, ToastResult, Toaster, ToasterElement, ToasterEvent, ToasterOutlet,
             ToasterOutletElement, ToasterOutletProps, ToasterProps, dismiss_toast, toast, toaster,
             toaster_outlet,
         },
@@ -285,6 +292,7 @@ pub use crate::{
     foundation::{
         FieldRef, Icon, IconElement, IconName, IconProps, PointerType, PressEvent, Size, icon,
         labels::{self, set_translator},
+        menu::{MenuItemCheckSide, MenuItemIconSide, MenuPresentation},
     },
     theme::{
         HostConvention, HostConventions, ScopeTokens, Theme, ThemeAppearance, ThemeScope,
@@ -345,6 +353,10 @@ fn native(registry: &mut Registry) {
         .register::<Command>()
         .register::<CommandDialog>()
         .register::<ContextMenu>()
+        .register::<DescriptionDetails>()
+        .register::<DescriptionItem>()
+        .register::<DescriptionList>()
+        .register::<DescriptionTerm>()
         .register::<Dialog>()
         .register::<DialogClose>()
         .register::<DialogContent>()

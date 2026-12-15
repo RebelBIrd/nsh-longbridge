@@ -7,9 +7,12 @@ use std::{
 };
 
 use nsh_longbridge::{
-    HostConventions,
+    AccordionTriggerIconSide, DatePickerIconSide, DialogFooterLayout, DialogFooterOrder,
+    DialogHeaderAlign, HostConvention, HostConventions, MenuItemCheckSide, MenuItemIconSide,
+    MenuPresentation, NumberInputControls, SelectCover, SelectTriggerIcon, TabsListOverflow,
+    ToastCloseButton, ToastPlacement,
     theme::{
-        HostConventionDecl, HostKind, default_theme_json, switch_from_token_value,
+        HostConventionDecl, HostKind, default_theme_json, registry, switch_from_token_value,
         switch_to_token_value,
     },
 };
@@ -69,7 +72,8 @@ fn a_switch_goes_to_its_value_and_back() {
     assert_eq!(switch_from_token_value("on"), None);
 }
 
-// The generated tables of `docs/tokens.md` "Host conventions", made from
+// The generated files: `docs/host-conventions.json`, the manifest, and the
+// tables of `docs/tokens.md` "Host conventions", made from
 // `HostConventions::decls()`.
 // `NSH_LONGBRIDGE_WRITE=1 cargo test --test host_conventions` rewrites them.
 
@@ -82,6 +86,76 @@ fn writing() -> bool {
 }
 
 const OUT_OF_DATE: &str = "run `NSH_LONGBRIDGE_WRITE=1 cargo test --test host_conventions`";
+
+/// `path` holds `content`, or is rewritten to when writing.
+fn check_file(path: &Path, content: &str) {
+    if writing() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+        return;
+    }
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(
+        text == content,
+        "{} is out of date: {OUT_OF_DATE}",
+        path.display()
+    );
+}
+
+/// A token's doc comment, on one line.
+fn token_doc(name: &str) -> String {
+    let decl = registry()
+        .into_iter()
+        .find(|d| d.name == name)
+        .unwrap_or_else(|| panic!("{name} is not a token"));
+    decl.doc.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn kind(d: &HostConventionDecl) -> &'static str {
+    match d.kind {
+        HostKind::Switch => "switch",
+        HostKind::Choice => "choice",
+    }
+}
+
+fn q(s: &str) -> String {
+    serde_json::to_string(s).unwrap()
+}
+
+fn manifest() -> String {
+    let decls = HostConventions::decls();
+    let mut out =
+        String::from("{\n  \"name\": \"nsh-longbridge host conventions\",\n  \"tokens\": [\n");
+    for (i, d) in decls.iter().enumerate() {
+        out += "    {\n";
+        out += &format!("      \"name\": {},\n", q(d.token));
+        out += &format!("      \"kind\": \"{}\",\n", kind(d));
+        if let Some(e) = d.enum_name {
+            out += &format!("      \"enum\": {},\n", q(e));
+        }
+        out += &format!("      \"doc\": {},\n", q(&token_doc(d.token)));
+        out += "      \"values\": [\n";
+        for (j, v) in d.values.iter().enumerate() {
+            let comma = if j + 1 < d.values.len() { "," } else { "" };
+            out += &format!(
+                "        {{ \"value\": {}, \"name\": {}, \"doc\": {} }}{comma}\n",
+                v.value,
+                q(v.name),
+                q(v.doc)
+            );
+        }
+        out += "      ],\n";
+        out += &format!("      \"default\": {},\n", d.default);
+        let by: Vec<String> = d.read_by.iter().map(|c| q(c)).collect();
+        out += &format!("      \"read_by\": [{}]\n", by.join(", "));
+        out += if i + 1 < decls.len() {
+            "    },\n"
+        } else {
+            "    }\n"
+        };
+    }
+    out + "  ]\n}\n"
+}
 
 /// The generated block between `<!-- host-conventions -->` and
 /// `<!-- /host-conventions -->` in `path`.
@@ -143,7 +217,8 @@ fn markdown() -> String {
 }
 
 #[test]
-fn the_generated_tables_follow_the_code() {
+fn the_generated_files_follow_the_code() {
+    check_file(&root().join("docs/host-conventions.json"), &manifest());
     check_block(&root().join("docs/tokens.md"), &markdown());
 }
 
@@ -174,4 +249,65 @@ fn every_convention_is_a_number_token_with_its_values_in_order() {
         );
         assert!(!d.read_by.is_empty(), "{} is read by nothing", d.token);
     }
+}
+
+/// Each of `T`'s values goes to its number and back, and the number is
+/// the value's place in `VALUES`.
+fn round_trip<T: HostConvention + PartialEq + std::fmt::Debug>() {
+    assert!(T::VALUES.len() > 1, "{}", T::TOKEN);
+    for (i, v) in T::VALUES.iter().enumerate() {
+        let parsed = T::from_token_value(&v.value.to_string())
+            .unwrap_or_else(|| panic!("{}: {}", T::TOKEN, v.value));
+        assert_eq!(parsed.to_token_value(), v.value.to_string(), "{}", T::TOKEN);
+        assert_eq!(v.value as usize, i, "{}", T::TOKEN);
+        assert_eq!(T::from_token_value(&format!("{}.0", v.value)), Some(parsed));
+    }
+    assert_eq!(T::from_token_value(&T::VALUES.len().to_string()), None);
+    assert_eq!(T::from_token_value("x"), None);
+}
+
+#[test]
+fn every_choice_goes_to_its_number_and_back() {
+    round_trip::<DialogHeaderAlign>();
+    round_trip::<DialogFooterLayout>();
+    round_trip::<DialogFooterOrder>();
+    round_trip::<ToastPlacement>();
+    round_trip::<ToastCloseButton>();
+    round_trip::<MenuItemIconSide>();
+    round_trip::<MenuItemCheckSide>();
+    round_trip::<MenuPresentation>();
+    round_trip::<SelectCover>();
+    round_trip::<SelectTriggerIcon>();
+    round_trip::<DatePickerIconSide>();
+    round_trip::<NumberInputControls>();
+    round_trip::<AccordionTriggerIconSide>();
+    round_trip::<TabsListOverflow>();
+}
+
+/// The theme studio's panel (`gallery/theme.ts` `hostTokens`) has every
+/// convention, with a label per value.
+#[test]
+fn the_gallerys_panel_lists_every_convention() {
+    let text = std::fs::read_to_string(root().join("gallery/theme.ts")).unwrap();
+    let start = text.find("export const hostTokens").expect("no hostTokens");
+    let end = start + text[start..].find("];").unwrap();
+    let panel: Vec<(String, usize)> = text[start..end]
+        .lines()
+        .filter_map(|l| {
+            let name = l.split("name: \"").nth(1)?.split('"').next()?;
+            let values = l.split("values: [").nth(1)?.split(']').next()?;
+            Some((
+                name.to_owned(),
+                values.split(',').filter(|v| !v.trim().is_empty()).count(),
+            ))
+        })
+        .collect();
+    let mut decls: Vec<(String, usize)> = HostConventions::decls()
+        .iter()
+        .map(|d| (d.token.to_owned(), d.values.len()))
+        .collect();
+    let mut panel_sorted = panel.clone();
+    panel_sorted.sort();
+    decls.sort();
+    assert_eq!(panel_sorted, decls);
 }

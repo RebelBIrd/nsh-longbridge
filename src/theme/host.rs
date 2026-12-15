@@ -10,9 +10,25 @@
 
 use super::ScopeTokens;
 use crate::{
-    components::accordion::ACCORDION_TRIGGER_HOVER_UNDERLINE,
-    foundation::menu::{
-        MENU_GROUP_SEPARATOR_VISIBLE, MENU_ITEM_ICON_VISIBLE, MENU_SHORTCUT_VISIBLE,
+    components::{
+        accordion::{ACCORDION_TRIGGER_HOVER_UNDERLINE, AccordionTriggerIconSide},
+        date_picker::DatePickerIconSide,
+        dialog::{
+            DIALOG_CLOSE_BUTTON_VISIBLE, DialogFooterLayout, DialogFooterOrder, DialogHeaderAlign,
+        },
+        number_input::NumberInputControls,
+        select::{SelectCover, SelectTriggerIcon},
+        sheet::SHEET_CLOSE_BUTTON_VISIBLE,
+        table::TABLE_ROW_STRIPE_VISIBLE,
+        tabs::TabsListOverflow,
+        toast::{ToastCloseButton, ToastPlacement},
+    },
+    foundation::{
+        field::INPUT_CLEAR_BUTTON_VISIBLE,
+        menu::{
+            MENU_GROUP_SEPARATOR_VISIBLE, MENU_ITEM_ICON_VISIBLE, MENU_SHORTCUT_VISIBLE,
+            MenuItemCheckSide, MenuItemIconSide, MenuPresentation,
+        },
     },
     theme::semantic::{LINK_CURSOR, LINK_HOVER_UNDERLINE},
 };
@@ -21,9 +37,12 @@ use crate::{
 /// variant a value. The variants' discriminants are the values' numbers,
 /// written out (`TopLeft = 0`): they are public API, so a variant is never
 /// renumbered or reordered, and a new one takes the next number. Where a
-/// prop chooses the same thing (`Toaster`'s `placement`), the token's
-/// numbers are that prop's enum in order.
-pub trait HostConvention: Copy + Default + Sized + 'static {
+/// prop chooses the same thing, the token's numbers are that prop's enum
+/// in order.
+///
+/// Sealed: only the library's enums implement it, since `VALUES` is hidden
+/// table plumbing an outside type could not keep in step.
+pub trait HostConvention: sealed::Sealed + Copy + Default + Sized + 'static {
     /// The token's name: `toast-placement`.
     const TOKEN: &'static str;
 
@@ -38,6 +57,13 @@ pub trait HostConvention: Copy + Default + Sized + 'static {
     /// The variant a theme's value names: `"2"` (or `"2.0"`) gives the
     /// variant numbered 2; `None` for a value no variant has.
     fn from_token_value(value: &str) -> Option<Self>;
+}
+
+/// Seals [`HostConvention`]: the trait is public, its supertrait is not
+/// nameable outside the crate.
+pub(crate) mod sealed {
+    /// Implemented by `host_choice!` alone.
+    pub trait Sealed {}
 }
 
 /// One value of a host convention: its number, its name (the Rust
@@ -97,6 +123,72 @@ pub fn switch_from_token_value(value: &str) -> Option<bool> {
     Some(n != 0.0)
 }
 
+/// The number a theme's value names, if it is a whole one.
+pub(crate) fn token_index(value: &str) -> Option<u8> {
+    let n = value.trim().parse::<f32>().ok()?;
+    (n >= 0.0 && n.fract() == 0.0 && n <= 255.0).then_some(n as u8)
+}
+
+/// Implements [`HostConvention`] for a choice's enum, each variant with its
+/// number (its discriminant, checked) and what it draws, and gives it
+/// `of(t)`: the variant the theme's token holds (tracked), the default for
+/// a number no variant has.
+///
+/// `nsh/base`'s own enum for the same choice (`MenuPresentation`) is taken
+/// as it is, its variants in its order checked against the numbers: given
+/// `as name`, the reading is the crate's function `name(t)`, since an
+/// outside type cannot have `of`.
+macro_rules! host_choice {
+    ($ty:ident as $of:ident => $token:path { $( $variant:ident = $n:literal: $doc:literal, )* }) => {
+        $crate::theme::host::host_choice!(@convention $ty => $token { $( $variant = $n: $doc, )* });
+
+        /// The variant the theme's token holds (tracked); the default for a
+        /// number no variant has.
+        pub(crate) fn $of(t: $crate::theme::Theme) -> $ty {
+            let n = t.number($token);
+            $( if n == $n as f32 { return $ty::$variant; } )*
+            $ty::default()
+        }
+    };
+    ($ty:ident => $token:path { $( $variant:ident = $n:literal: $doc:literal, )* }) => {
+        $crate::theme::host::host_choice!(@convention $ty => $token { $( $variant = $n: $doc, )* });
+
+        impl $ty {
+            /// The variant the theme's token holds (tracked); the default
+            /// for a number no variant has.
+            pub(crate) fn of(t: $crate::theme::Theme) -> Self {
+                let n = t.number($token);
+                $( if n == $n as f32 { return Self::$variant; } )*
+                Self::default()
+            }
+        }
+    };
+    (@convention $ty:ident => $token:path { $( $variant:ident = $n:literal: $doc:literal, )* }) => {
+        const _: () = { $( assert!($ty::$variant as u8 == $n); )* };
+
+        impl $crate::theme::host::sealed::Sealed for $ty {}
+
+        impl $crate::theme::HostConvention for $ty {
+            const TOKEN: &'static str = $token.name();
+            const VALUES: &'static [$crate::theme::HostValue] = &[
+                $( $crate::theme::HostValue { value: $n, name: stringify!($variant), doc: $doc }, )*
+            ];
+
+            fn to_token_value(self) -> &'static str {
+                match self { $( Self::$variant => stringify!($n), )* }
+            }
+
+            fn from_token_value(value: &str) -> Option<Self> {
+                match $crate::theme::host::token_index(value)? {
+                    $( $n => Some(Self::$variant), )*
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+pub(crate) use host_choice;
+
 /// A value of [`HostConventions`]: what it sets in a theme.
 trait TokenValue {
     fn token_value(self) -> &'static str;
@@ -136,11 +228,19 @@ macro_rules! host_conventions {
         /// let web = HostConventions::default().menu_shortcut_visible(false);
         /// assert_eq!(web.to_tokens(), [("menu-shortcut-visible", "0")]);
         /// ```
-        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
         #[non_exhaustive]
         pub struct HostConventions {
             $( $(#[$sdoc])* pub $sfield: Option<bool>, )*
             $( $(#[$cdoc])* pub $cfield: Option<$cty>, )*
+        }
+
+        // By the tokens it sets, which tell two apart as its fields do:
+        // `nsh/base`'s enums it holds (`MenuPresentation`) are not `Hash`.
+        impl std::hash::Hash for HostConventions {
+            fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+                self.to_tokens().hash(state);
+            }
         }
 
         impl HostConventions {
@@ -186,7 +286,8 @@ macro_rules! host_conventions {
             }
 
             /// Every host convention, switches first: what the generated
-            /// tables of `docs/tokens.md` are made from. Not public API.
+            /// tables of `docs/tokens.md` and `docs/host-conventions.json`
+            /// are made from. Not public API.
             #[doc(hidden)]
             pub fn decls() -> Vec<HostConventionDecl> {
                 vec![
@@ -260,8 +361,82 @@ host_conventions! {
             read by ["AccordionTrigger"],
             off "No underline on an accordion's title under the pointer",
             on "An accordion's title underlines under the pointer";
+        /// `dialog-close-button-visible`: whether a dialog shows its "×"
+        /// (default `true`); `showCloseButton={false}` takes it away.
+        dialog_close_button_visible = true => DIALOG_CLOSE_BUTTON_VISIBLE,
+            read by ["DialogContent"],
+            off "No \"×\", whatever `showCloseButton` says",
+            on "The \"×\" at the top right";
+        /// `sheet-close-button-visible`: whether a sheet shows its "×"
+        /// (default `true`); `showCloseButton={false}` takes it away.
+        sheet_close_button_visible = true => SHEET_CLOSE_BUTTON_VISIBLE,
+            read by ["SheetContent"],
+            off "No \"×\", whatever `showCloseButton` says",
+            on "The \"×\" at the top right";
+        /// `table-row-stripe-visible`: whether every other body row of a
+        /// table is filled (default `false`).
+        table_row_stripe_visible = false => TABLE_ROW_STRIPE_VISIBLE,
+            read by ["TableRow", "DataTable"],
+            off "No row filled; lines divide the rows",
+            on "Every other body row filled with `table-row-stripe`";
+        /// `input-clear-button-visible`: whether an input whose `cleanable`
+        /// is left out has a button that clears its text (default `false`).
+        input_clear_button_visible = false => INPUT_CLEAR_BUTTON_VISIBLE,
+            read by ["Input"],
+            off "No clear button (when `cleanable` is left out)",
+            on "A button at the field's end that clears its text, while it holds some";
     }
-    choices {}
+    choices {
+        /// `dialog-header-align`: how a dialog's title and description
+        /// align.
+        dialog_header_align: DialogHeaderAlign,
+            read by ["DialogHeader", "AlertDialogHeader"];
+        /// `dialog-footer-layout`: how a dialog's buttons are laid out.
+        dialog_footer_layout: DialogFooterLayout,
+            read by ["DialogFooter", "AlertDialogFooter"];
+        /// `dialog-footer-order`: the order of a dialog's buttons.
+        dialog_footer_order: DialogFooterOrder,
+            read by ["DialogFooter", "AlertDialogFooter"];
+        /// `toast-placement`: where a `Toaster` puts its stack.
+        toast_placement: ToastPlacement,
+            read by ["Toaster"];
+        /// `toast-close-button-visible`: whether a toast shows its "×";
+        /// its or its `Toaster`'s `closeButton={false}` takes it away.
+        toast_close_button_visible: ToastCloseButton,
+            read by ["Toaster"];
+        /// `menu-item-icon-side`: which side of a menu row its `icon` is on.
+        menu_item_icon_side: MenuItemIconSide,
+            read by ["DropdownMenu", "ContextMenu"];
+        /// `menu-item-check-side`: which side of a row its check is on.
+        menu_item_check_side: MenuItemCheckSide,
+            read by ["DropdownMenu", "ContextMenu", "Select", "Combobox", "Command"];
+        /// `menu-presentation`: how a menu presents itself.
+        menu_presentation: MenuPresentation,
+            read by ["DropdownMenu", "ContextMenu"];
+        /// `select-cover`: where a `Select`'s list opens when `cover` is
+        /// left out.
+        select_cover: SelectCover,
+            read by ["Select"];
+        /// `select-trigger-icon`: the icon at a `Select` trigger's end.
+        select_trigger_icon: SelectTriggerIcon,
+            read by ["Select"];
+        /// `date-picker-icon-side`: which side of a `DatePicker`'s field
+        /// its calendar icon is on.
+        date_picker_icon_side: DatePickerIconSide,
+            read by ["DatePicker"];
+        /// `number-input-controls`: where a `NumberInput`'s buttons are
+        /// when `controlsRight` is left out.
+        number_input_controls: NumberInputControls,
+            read by ["NumberInput"];
+        /// `accordion-trigger-icon-side`: which side of an accordion's
+        /// trigger its chevron is on.
+        accordion_trigger_icon_side: AccordionTriggerIconSide,
+            read by ["AccordionTrigger"];
+        /// `tabs-list-overflow`: what a horizontal tab list does with the
+        /// tabs its parent has no room for.
+        tabs_list_overflow: TabsListOverflow,
+            read by ["TabsList"];
+    }
 }
 
 impl HostConventions {
