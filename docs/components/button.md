@@ -127,7 +127,7 @@ set; the library's `Icon` takes the button's icon size and color by itself, anot
 | `outline` | `background` fill, 1pt `border` edge, `xs` shadow | `accent` fill, `accent-foreground` text | fill `input` at 30%, edge `input`, hover fill `input` at 50% | `border bg-background shadow-xs hover:bg-accent … dark:border-input dark:bg-input/30 dark:hover:bg-input/50` |
 | `ghost` | no fill | `accent` fill, `accent-foreground` text | hover fill `accent` at 50% | `hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50` |
 | `destructive` | `destructive` fill, white text | fill at 90% | fill at 60% (hover 90%), ring at 40% | `bg-destructive text-white hover:bg-destructive/90 … dark:bg-destructive/60` |
-| `link` | no fill, `primary` text | underlined | same | `text-primary underline-offset-4 hover:underline` |
+| `link` | no fill, `primary` text | underlined (none while `link-hover-underline` is 0) | same | `text-primary underline-offset-4 hover:underline` |
 
 A press shows the hover fill (touch screens have no hover, so this is where the change shows), plus the sink (see
 States).
@@ -156,7 +156,7 @@ States).
 
 | State | Look | Behavior |
 |---|---|---|
-| hover (pointer) | See Variants | Cursor: a hand for `link`, an arrow for the others (desktop convention) |
+| hover (pointer) | See Variants | Cursor: a hand for `link` (an arrow while `link-cursor` is 0: [tokens.md](../tokens.md), "Host conventions"), an arrow for the others (desktop convention) |
 | active (pressed) | The hover fill, and a sink to `scale-active` (0.97; foundation's `press_by`; no scaling with reduced motion) | — |
 | focus-visible | A `ring-width` (3) ring of `button-ring` (`ring` at 50%) outside the button, taking no layout; the outline variant's edge turns `button-border-focus`. `destructive` uses `button-destructive-ring`. On touch screens only the edge changes | Keyboard focus only |
 | invalid | The outline variant's edge is `button-border-invalid`; the focus ring `button-ring-invalid` | Not announced (a button holds no form value) |
@@ -244,7 +244,8 @@ Values are those of `nsh/base`'s default theme.
 <!-- /tokens -->
 
 Other tokens it reads: `spacing` (gaps, and the padding taken off beside an icon), `font-size-*`, `icon-size-*`,
-`font-weight-medium`, `border-width`, `ring-width`, `opacity-disabled`, `touch-target` and `shadow`.
+`font-weight-medium`, `border-width`, `ring-width`, `opacity-disabled`, `touch-target`, `shadow`, and for `link`
+`link-cursor` and `link-hover-underline`.
 
 ## Examples
 
@@ -271,8 +272,6 @@ import { Button } from "nsh-longbridge";
 // Parts: a semibold label, a blue icon.
 <Button variant="outline" labelClass="font-semibold" iconClass="text-primary" icon="arrow-right">Next</Button>
 ```
-
-With NSH 0.7.0, write a string child inside `<Text>` for now (see G0).
 
 Rust:
 
@@ -302,10 +301,11 @@ button()
 
 ## NSH gaps
 
-- **G0: string children fail in NSH 0.7.0.** A TSX string child of any Rust component (`nsh/base`'s `Button`
-  included) fails with `invalid op: UnknownNode` and shows nothing. Fixed on NSH main (#3324), not yet released.
-  Until then, wrap the string: `<Button><Text>Save</Text></Button>`. Rust's `.child("Save")` is not affected.
-- **G1: telling a string child from an element (fixed on NSH main, not yet released).** Through NSH 0.7.2 each
+- **G0: string children failed in NSH 0.7.0 and 0.7.1 (fixed in 0.7.2).** A TSX string child of any Rust component
+  (`nsh/base`'s `Button` included) failed with `invalid op: UnknownNode` and showed nothing, so the gallery and the
+  specs wrapped it in `<Text>`. NSH 0.7.2 places it (longbridge/nsh#3324); this library requires 0.9, where
+  `<Button>Save</Button>` shows its words and a text selector finds them.
+- **G1: telling a string child from an element (fixed in NSH 0.8.0).** Through NSH 0.7.2 each
   `Child` of `children_each` was a bare node handle, so every child got a `label` text, an element child too: an
   icon in a text was an attachment on its line, its width not counted in the text's (the label after it overlapped
   it), off the button's middle, and a `labelStyle` shorter than the words cut them on the platforms.
@@ -314,7 +314,8 @@ button()
 - **G2: font weight is not bindable.** `font_weight` takes a static value, so `font-weight-medium` is read when the
   button is built; a `setTheme` that changes it applies once the button is built again. Every other token is a
   binding and applies at once. The underline and the cursor take no binding either (`underline()`, `cursor()`): each
-  is a layer the `variant` switches (`style_when`), so a `variant` changed to or from `link` changes them at once.
+  is a layer the `variant` and `link-cursor` / `link-hover-underline` switch (`style_when`), so a `variant` changed to
+  or from `link`, or a theme that changes either token, changes them at once.
 - **G3: the shadow is an inline style.** A `BoxShadow`'s color is fixed and `.shadow()` is not bindable. The library
   computes the layers in a binding, from the current appearance and the `shadow` token, and sets them as the root's
   inline `Style`. The app's `style` still merges after it.
@@ -325,7 +326,7 @@ button()
   the library would use those.
 - **G5: a component's root takes no accessibility attributes or `focusable` from outside.** `nsh/base`'s `Button`
   has `selected`, `busy`, `expanded`, `hasPopup`, `role` and `hitSlop` props, passed through here (`expanded` and
-  `hasPopup` from NSH main, not yet released: longbridge/nsh#3768); it has none for `accessibilityValue`,
+  `hasPopup` since NSH 0.8.0: longbridge/nsh#3768); it has none for `accessibilityValue`,
   `accessibilityActions` or `focusable`, and a component element is not `Accessible` or `Interactive` in Rust. So
   there is no `accessibilityValue` or `focusable` prop. For now: one that must not be a Tab stop is a `View` with
   `focusable={false}` drawn by the app. With those props on `nsh/base`'s `Button`, they would be passed through like
@@ -367,8 +368,8 @@ button()
 - **The cursor is an arrow** except for `link`, as desktop apps do.
 - **`onPress(e)` carries the press**, as NSH's elements' `onPress` does, rather than a second event for its data
   (api-design.md, E4 and E5). Rust's `.on_press(move || ..)` became `.on_press(move |_: &_| ..)` within `0.1.x`, for
-  every press event of the library at once: the one recorded exception to "the API only grows" (api-design.md,
-  "Exceptions"; `CHANGELOG.md`).
+  every press event of the library at once: the first recorded exception to "the API only grows" (api-design.md,
+  "Exceptions").
 - **`hasPopup` keeps its `has…` prefix**, which N2 keeps for read-only payload fields: it is `nsh/base`'s `Button`
   name for the same thing (ARIA's `aria-haspopup`), taken as it is (api-design.md, A1), as `DataTable`'s `hasMore`.
   `tests/api.rs` lists it, and `AlertDialogAction`'s, under `NAMES`.

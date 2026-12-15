@@ -260,9 +260,6 @@ description_list()
     );
 ```
 
-Until NSH releases its fix for string children of Rust components, the gallery wraps string children in `<Text>`
-(conventions, "API").
-
 ## NSH gaps
 
 1. **No `term` / `definition` roles** (ARIA 1.2's, which HTML's `dt` / `dd` map to): screen readers read each term

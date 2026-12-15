@@ -56,7 +56,7 @@ pub use crate::{
             AvatarGroupProps, AvatarProps, AvatarStatus, avatar, avatar_badge, avatar_group,
             avatar_group_count,
         },
-        badge::{Badge, BadgeElement, BadgeProps, BadgeVariant, badge},
+        badge::{Badge, BadgeElement, BadgePresentation, BadgeProps, BadgeVariant, badge},
         breadcrumb::{
             Breadcrumb, BreadcrumbElement, BreadcrumbEllipsis, BreadcrumbEllipsisElement,
             BreadcrumbEllipsisProps, BreadcrumbItem, BreadcrumbItemElement, BreadcrumbItemProps,
@@ -164,6 +164,9 @@ pub use crate::{
             FieldTitleElement, FieldTitleProps, field, field_content, field_description,
             field_error, field_group, field_label, field_legend, field_separator, field_set,
             field_title,
+        },
+        filter_chip::{
+            FilterChip, FilterChipElement, FilterChipEvent, FilterChipProps, filter_chip,
         },
         hover_card::{HoverCard, HoverCardElement, HoverCardEvent, HoverCardProps, hover_card},
         input::{
@@ -281,8 +284,9 @@ pub use crate::{
         labels::{self, set_translator},
     },
     theme::{
-        ScopeTokens, Theme, ThemeAppearance, ThemeScope, ThemeScopeElement, ThemeScopeProps,
-        provide_theme_scope, provide_theme_scope_with, theme, theme_scope,
+        HostConvention, HostConventions, ScopeTokens, Theme, ThemeAppearance, ThemeScope,
+        ThemeScopeElement, ThemeScopeProps, provide_theme_scope, provide_theme_scope_with, theme,
+        theme_scope,
     },
 };
 
@@ -376,6 +380,7 @@ fn native(registry: &mut Registry) {
         .register::<FieldSeparator>()
         .register::<FieldSet>()
         .register::<FieldTitle>()
+        .register::<FilterChip>()
         .register::<HoverCard>()
         .register::<Icon>()
         .register::<Input>()

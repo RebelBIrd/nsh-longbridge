@@ -138,9 +138,6 @@ description_list()
     );
 ```
 
-Until NSH releases its fix for string children of Rust components, the gallery wraps string children in `<Text>`
-(conventions, "API").
-
 ## Tokens
 
 What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `description-list-term-foreground`, `description-list-details-foreground`, `description-list-term-width`, `description-list-horizontal-item-gap`, `description-list-vertical-item-gap`, `description-list-row-gap`, `description-list-column-gap`.
