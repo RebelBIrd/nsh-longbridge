@@ -128,7 +128,11 @@ fn Sizes() -> impl IntoElement {
             .child(
                 item_content()
                     .test_id(&format!("{id}-content"))
-                    .child(item_title().child(format!("Title {id}")))
+                    .child(
+                        item_title()
+                            .test_id(&format!("{id}-title"))
+                            .child(format!("Title {id}")),
+                    )
                     .child(item_description().child(format!("Description {id}"))),
             )
             .child(
@@ -162,7 +166,7 @@ fn the_size_sets_the_padding_gap_text_and_icons() {
             let root = bounds(&app, &format!("id:{id}"));
             let media = bounds(&app, &format!("id:{id}-media"));
             // The edge (1) and the padding; the media at the top beside a
-            // description (moved 2 down by a translation, not by layout).
+            // description.
             assert_eq!(media.origin.x.0 - root.origin.x.0, 1.0 + px_, "{id}");
             assert_eq!(media.origin.y.0 - root.origin.y.0, 1.0 + py, "{id}");
             assert_eq!(
@@ -197,6 +201,21 @@ fn the_size_sets_the_padding_gap_text_and_icons() {
         // touch screen (`sm`: 28 with a pointer, 36 on touch).
         let button = common::size(&app, "id:md-button").1;
         assert_eq!(button, if desktop { 28.0 } else { 36.0 });
+    }
+}
+
+/// Beside a description, media smaller than the title's line (an icon at
+/// the item's size) is centered on the title's first line at every size.
+#[test]
+fn the_media_is_centered_on_the_titles_first_line() {
+    let app = start::<Sizes>(true);
+    for (id, line) in [("xs", 16.0), ("sm", 20.0), ("md", 20.0), ("lg", 24.0)] {
+        let title = bounds(&app, &format!("id:{id}-title"));
+        assert_eq!(title.size.height.0, line, "{id}");
+        let icon = bounds(&app, &format!("id:{id}-icon"));
+        let icon_center = icon.origin.y.0 + icon.size.height.0 / 2.0;
+        let line_center = title.origin.y.0 + line / 2.0;
+        assert_eq!(icon_center, line_center, "{id}");
     }
 }
 
@@ -341,12 +360,13 @@ fn the_media_has_three_looks_and_its_place() {
     let media = bounds(&app, "id:media");
     let icon = bounds(&app, "id:media-icon");
     assert_eq!(icon.origin.x.0 - media.origin.x.0, 8.0);
-    // Beside a description: at the top of the line, moved 2 down.
+    // Beside a description, taller than the title's line: it starts with
+    // the title, unmoved.
     let content = bounds(&app, "id:content");
     assert_eq!(media.origin.y.0, content.origin.y.0);
     assert_eq!(
         format!("{:?}", style(&app, &styles, "id:media").transform),
-        "[TransformOp { kind: TranslateY, value: 2.0 }]"
+        "[]"
     );
 
     let app = start::<Forms>(true);

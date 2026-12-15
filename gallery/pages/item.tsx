@@ -71,16 +71,16 @@ export function ItemPage() {
       </Demo>
 
       <Section title="Variants" description="default sits on the surface it is on; outline draws an edge; muted a faint fill. Every variant has the same 1-point edge, so they are one size.">
-        <Demos>
-          {(["default", "outline", "muted"] as const).map((variant) => (
-            <Demo label={`variant="${variant}"`} class="items-stretch">
+        <Demo class="items-stretch">
+          <View class="w-full max-w-[560px] gap-3 self-center">
+            {(["default", "outline", "muted"] as const).map((variant) => (
               <Item variant={variant}>
                 <ItemContent>
                   <ItemTitle>
-                    <Text>Two-factor authentication</Text>
+                    <Text>{`variant="${variant}"`}</Text>
                   </ItemTitle>
                   <ItemDescription>
-                    <Text>Verify it is you with a code from your phone.</Text>
+                    <Text>Two-factor authentication: verify it is you with a code from your phone.</Text>
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions>
@@ -89,9 +89,9 @@ export function ItemPage() {
                   </Button>
                 </ItemActions>
               </Item>
-            </Demo>
-          ))}
-        </Demos>
+            ))}
+          </View>
+        </Demo>
       </Section>
 
       <Section title="Sizes" description="xs to lg change the padding, the gap, the text and the icons together. md is shadcn/ui's default, sm its sm.">

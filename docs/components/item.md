@@ -78,8 +78,14 @@ Compared with shadcn/ui's `Item` family:
 - **`ItemMedia` beside the title's first line**: in CSS, `group-has-[[data-slot=item-description]]/item:self-start`
   moves the media to the top of an item that has a description. NSH has no `:has()`, so this library uses context:
   `Item` provides a count of its descriptions that each `ItemDescription` raises when it mounts and lowers in its
-  `cleanup` (as `CardHeader` counts its actions), and the media is `self-start`, moved down 2 (`translate-y-0.5`),
-  while it is above 0.
+  `cleanup` (as `CardHeader` counts its actions), and the media is `self-start` while it is above 0.
+- **Centered on the title's first line**: shadcn/ui moves the media down a fixed 2 (`translate-y-0.5`), which centers a
+  16 icon on a 20 line but not on the other sizes' lines (12 on 16, 16 on 24). Here the media, beside a description,
+  is at least as tall as the title's line (`min-height`: the line height of the item's text, 16 / 20 / 20 / 24 by
+  `size`) and centers its content in it: content smaller than the line (an icon at the item's size) is centered on the
+  title's first line at every size (2 / 3 / 2 / 4 down); content taller than it (the 32 icon square, an avatar, an
+  image) starts with the title. No translation and no token: the offset follows the text size and the media's own
+  size.
 - **`ItemMedia`'s looks**: with `default` its content is placed as it is (an `Avatar`, an icon at the item's icon
   size). With `icon` it is a square `item-media-size` (32) with a `border-width` edge in `item-media-border`, a fill
   `item-media`, `radius-sm` corners, its content centered in `item-media-foreground`, and gives the icons inside
@@ -121,8 +127,7 @@ Compared with shadcn/ui's `Item` family:
 | `children` | `.child(..)` | element | | An `Icon`, an `Avatar`, an `Image` (with `class="size-full"`) |
 | `class` / `style` | `class` / `style` | | | The media's box (the square with `icon` and `image`) |
 
-No events, no controlled values, no ref. Every part is optional; the order is the children's order. With NSH 0.7.0,
-write a string child inside `<Text>` (`Button`'s G0).
+No events, no controlled values, no ref. Every part is optional; the order is the children's order.
 
 ### Parts
 
@@ -164,7 +169,7 @@ changes them.
 |---|---|---|
 | `Item` | `group/item flex flex-wrap items-center rounded-md border border-transparent text-sm`, by variant and size | A row that wraps, its parts centered across and `item-gap-*` apart; padding `item-padding-x-*` × `item-padding-y-*`; corners `item-radius`; a `border-width` edge; text `text-control-*` on its line height, `foreground` unless inside a part that colors its text |
 | `ItemGroup` | `group/item-group flex flex-col` | A column, no gap: a `Separator` between items, or the app's `class="gap-4"` |
-| `ItemMedia` | `flex shrink-0 items-center justify-center gap-2`, by variant; `self-start translate-y-0.5` beside a description | Its content centered, not shrunk, its children 8 apart; at the top, 2 down, when the item has a description |
+| `ItemMedia` | `flex shrink-0 items-center justify-center gap-2`, by variant; `self-start translate-y-0.5` beside a description | Its content centered, not shrunk, its children 8 apart. Beside a description: at the top, at least as tall as the title's line (16 / 20 / 20 / 24), so content smaller than the line is centered on the title's first line and taller content starts with it |
 | `ItemContent` | `flex flex-1 flex-col gap-1` | A column taking the room left (`flex-1 min-w-0`), `item-content-gap` (4) apart |
 | `ItemTitle` | `flex w-fit items-center gap-2 text-sm leading-snug font-medium` | A row as wide as its content, `item-title-gap` (8) apart; the item's text size, `font-weight-medium` |
 | `ItemDescription` | `line-clamp-2 text-sm leading-normal font-normal text-muted-foreground text-balance` | The item's text size on its line height, `item-description-foreground`, at most two lines |

@@ -248,8 +248,8 @@ pub struct ItemMediaProps {
 
 /// An item's picture, at its start: an icon in a square
 /// (`variant="icon"`), an image cut to a square (`variant="image"`), or
-/// its content as it is. Beside the title's line when the item has a
-/// description. Decorative: hidden from screen readers.
+/// its content as it is. When the item has a description, centered on
+/// the title's first line (or starting with it, when taller). Decorative: hidden from screen readers.
 #[component]
 pub fn ItemMedia(props: ItemMediaProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let t = theme();
@@ -266,6 +266,8 @@ pub fn ItemMedia(props: ItemMediaProps, _cx: Scope<NoEvent>) -> impl IntoElement
     });
     let described = use_context::<InItem>().map(|c| c.descriptions);
     let top = move || described.is_some_and(|d| d.get() > 0);
+    let size = item_size();
+    let title_line = move || line_height(t.length(font_size_token(size())));
     view()
         .accessible(false)
         .accessibility_elements_hidden(true)
@@ -273,9 +275,10 @@ pub fn ItemMedia(props: ItemMediaProps, _cx: Scope<NoEvent>) -> impl IntoElement
         .items_center()
         .justify_center()
         .flex_shrink_0()
-        // Beside the title's first line rather than centered on the
-        // title and the description.
-        .style_when(top, |s| s.self_start().translate_y(px(2.0)))
+        // Beside a description, at the top and at least as tall as the
+        // title's line: content smaller than the line is centered on it,
+        // larger content starts with it.
+        .style_when(top, move |s| s.self_start().min_h(title_line))
         // Classes, so the app's class goes over them (`size-12
         // rounded-full`).
         .app_class(move || {
